@@ -1,0 +1,49 @@
+// Everything related to browsing and viewing home cooks.
+const express = require("express");
+const router = express.Router();
+
+// GET /api/cooks?veg=veg&meal=dinner&sort=nearest
+// Powers the Discover page — list nearby cooks, with filters.
+router.get("/", async (req, res) => {
+  const { veg, meal } = req.query;
+  const supabase = req.supabase;
+
+  let query = supabase
+    .from("cook_profiles")
+    .select("*, profiles!inner(full_name, locality, latitude, longitude)")
+    .eq("accepting_customers", true);
+
+  if (veg && veg !== "any") query = query.or(`veg_type.eq.${veg},veg_type.eq.both`);
+  if (meal && meal !== "any") query = query.contains("meals", [meal]);
+
+  const { data, error } = await query;
+  if (error) return res.status(500).json({ error: error.message });
+  res.json(data);
+});
+
+// GET /api/cooks/:id — a single cook's full profile page.
+router.get("/:id", async (req, res) => {
+  const { data, error } = await req.supabase
+    .from("cook_profiles")
+    .select("*, profiles!inner(full_name, locality), reviews(*)")
+    .eq("id", req.params.id)
+    .single();
+
+  if (error) return res.status(404).json({ error: "Cook not found" });
+  res.json(data);
+});
+
+// PATCH /api/cooks/:id/capacity — cook updates how many portions they have free.
+router.patch("/:id/capacity", async (req, res) => {
+  const { capacity_used, accepting_customers } = req.body;
+  const { data, error } = await req.supabase
+    .from("cook_profiles")
+    .update({ capacity_used, accepting_customers })
+    .eq("id", req.params.id)
+    .select();
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.json(data);
+});
+
+module.exports = router;
