@@ -44,19 +44,8 @@ router.get("/by-request/:requestId", async (req, res) => {
   res.json(data); // null if none exists yet — that's expected
 });
 
-// POST /api/arrangements/:id/pay — record a monthly payment.
-// (This is a placeholder — real card/UPI processing comes from a payment
-// provider like Razorpay or Stripe; wiring that up is a good next step.)
-router.post("/:id/pay", async (req, res) => {
-  const { amount, period } = req.body;
-
-  const { data, error } = await req.supabase
-    .from("payments")
-    .insert([{ arrangement_id: req.params.id, amount, period, status: "paid" }])
-    .select();
-
-  if (error) return res.status(500).json({ error: error.message });
-  res.json(data[0]);
+router.post("/:id/pay", (req, res) => {
+  res.status(410).json({ error: "Use Razorpay Checkout to pay for this arrangement." });
 });
 
 module.exports = router;

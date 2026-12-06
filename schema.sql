@@ -76,6 +76,8 @@ create table payments (
   amount numeric not null,
   period text,                             -- e.g. "September 2026"
   status text default 'paid' check (status in ('pending','paid','failed','refunded')),
+  gateway_payment_id text unique,
+  gateway_order_id text,
   created_at timestamptz default now()
 );
 
