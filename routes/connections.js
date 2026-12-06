@@ -2,20 +2,42 @@
 const express = require("express");
 const router = express.Router();
 
+async function withCookProfiles(supabase, requests) {
+  if (requests.length === 0) return { data: requests };
+
+  const cookIds = [...new Set(requests.map((request) => request.cook_id))];
+  const { data: cooks, error } = await supabase
+    .from("cook_profiles")
+    .select("id, price_per_month, profiles(full_name)")
+    .in("id", cookIds);
+  if (error) return { error };
+
+  const cooksById = new Map(cooks.map((cook) => [cook.id, cook]));
+  return {
+    data: requests.map((request) => ({
+      ...request,
+      cook_profiles: cooksById.get(request.cook_id) ?? null,
+    })),
+  };
+}
+
 // POST /api/connections — customer sends a request to a cook.
 // If they already have an active (pending or accepted) request with
 // this same cook, reuse it instead of creating a duplicate.
 router.post("/", async (req, res) => {
   const { customer_id, cook_id, meal, portions, message } = req.body;
 
-  const { data: existing } = await req.supabase
+  const { data: existing, error: lookupError } = await req.supabase
     .from("connection_requests")
     .select("*")
     .eq("customer_id", customer_id)
     .eq("cook_id", cook_id)
     .in("status", ["pending", "accepted"])
+    .order("created_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
 
+  if (lookupError) return res.status(500).json({ error: lookupError.message });
   if (existing) {
     return res.json({ ...existing, already_existed: true });
   }
@@ -61,26 +83,28 @@ router.patch("/:id", async (req, res) => {
 router.get("/customer/:customerId", async (req, res) => {
   const { data, error } = await req.supabase
     .from("connection_requests")
-    .select("*, cook_profiles!inner(id, profiles!inner(full_name))")
+    .select("*")
     .eq("customer_id", req.params.customerId)
     .order("created_at", { ascending: false });
 
   if (error) return res.status(500).json({ error: error.message });
-  res.json(data);
+  const result = await withCookProfiles(req.supabase, data);
+  if (result.error) return res.status(500).json({ error: result.error.message });
+  res.json(result.data);
 });
 
 // GET /api/connections/:id — full detail for one request (for the chat page).
 router.get("/:id", async (req, res) => {
   const { data, error } = await req.supabase
     .from("connection_requests")
-    .select(
-      "*, customer:profiles!connection_requests_customer_id_fkey(full_name), cook_profiles!inner(id, price_per_month, profiles!inner(full_name))"
-    )
+    .select("*, customer:profiles!connection_requests_customer_id_fkey(full_name)")
     .eq("id", req.params.id)
     .single();
 
   if (error) return res.status(404).json({ error: "Request not found" });
-  res.json(data);
+  const result = await withCookProfiles(req.supabase, [data]);
+  if (result.error) return res.status(500).json({ error: result.error.message });
+  res.json(result.data[0]);
 });
 
 // GET /api/connections/:id/messages — the chat thread for one request.
