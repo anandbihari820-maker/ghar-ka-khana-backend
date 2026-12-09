@@ -6,10 +6,18 @@ const approximateCoordinate = (coordinate) => Number.isFinite(coordinate)
   ? Math.round(coordinate * 100) / 100
   : null;
 
-// GET /api/cooks?veg=veg&meal=dinner&pincode=110001
+const isAreaName = (value) => typeof value === "string" && value.length <= 100 && Boolean(value.trim());
+
+// GET /api/cooks?state=Delhi&district=New%20Delhi&pincode=110001
 // Powers the Discover page — list nearby cooks, with filters.
 router.get("/", async (req, res) => {
-  const { veg, meal, pincode } = req.query;
+  const { veg, meal, state, district, pincode } = req.query;
+  if (state !== undefined && !isAreaName(state)) {
+    return res.status(400).json({ error: "Choose a valid state or union territory." });
+  }
+  if (district !== undefined && (!state || !isAreaName(district))) {
+    return res.status(400).json({ error: "Choose a state and a valid district." });
+  }
   if (pincode !== undefined && (typeof pincode !== "string" || !/^[1-9]\d{5}$/.test(pincode))) {
     return res.status(400).json({ error: "Enter a valid 6-digit PIN code." });
   }
@@ -22,6 +30,8 @@ router.get("/", async (req, res) => {
 
   if (veg && veg !== "any") query = query.or(`veg_type.eq.${veg},veg_type.eq.both`);
   if (meal && meal !== "any") query = query.contains("meals", [meal]);
+  if (state) query = query.eq("profiles.state", state.trim());
+  if (district) query = query.eq("profiles.district", district.trim());
   if (pincode) query = query.eq("profiles.pincode", pincode);
 
   const { data, error } = await query;
