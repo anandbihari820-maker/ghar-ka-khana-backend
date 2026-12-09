@@ -1,6 +1,7 @@
 // Everything related to browsing and viewing home cooks.
 const express = require("express");
 const router = express.Router();
+router.use("/:id/photos", require("./cookPhotos"));
 const approximateCoordinate = (coordinate) => Number.isFinite(coordinate)
   ? Math.round(coordinate * 100) / 100
   : null;
@@ -21,8 +22,20 @@ router.get("/", async (req, res) => {
 
   const { data, error } = await query;
   if (error) return res.status(500).json({ error: error.message });
+  const reviewMap = new Map();
+  if (data.length) {
+    const { data: ratings } = await supabase.from("reviews")
+      .select("cook_id, food")
+      .not("food", "is", null)
+      .in("cook_id", data.map((cook) => cook.id));
+    for (const { cook_id, food } of ratings ?? []) {
+      if (!reviewMap.has(cook_id)) reviewMap.set(cook_id, []);
+      reviewMap.get(cook_id).push({ food });
+    }
+  }
   res.set("X-Location-Precision", "approximate").json(data.map(({ profiles, ...cook }) => ({
     ...cook,
+    reviews: reviewMap.get(cook.id) ?? [],
     profiles: profiles && {
       ...profiles,
       latitude: approximateCoordinate(profiles.latitude),
@@ -35,12 +48,19 @@ router.get("/", async (req, res) => {
 router.get("/:id", async (req, res) => {
   const { data, error } = await req.supabase
     .from("cook_profiles")
-    .select("*, profiles!inner(full_name, locality), reviews(*)")
+    .select("*, profiles!inner(full_name, locality)")
     .eq("id", req.params.id)
     .single();
 
   if (error) return res.status(404).json({ error: "Cook not found" });
-  res.json(data);
+  const { data: reviews, error: reviewError } = await req.supabase.from("reviews")
+    .select("id, food, comment, created_at")
+    .eq("cook_id", data.id)
+    .not("food", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (reviewError) return res.status(500).json({ error: "Could not load reviews." });
+  res.json({ ...data, reviews });
 });
 
 // PATCH /api/cooks/:id/capacity — cook updates how many portions they have free.
