@@ -21,7 +21,7 @@ router.get("/", async (req, res) => {
 
   const { data, error } = await query;
   if (error) return res.status(500).json({ error: error.message });
-  res.json(data.map(({ profiles, ...cook }) => ({
+  res.set("X-Location-Precision", "approximate").json(data.map(({ profiles, ...cook }) => ({
     ...cook,
     profiles: profiles && {
       ...profiles,
