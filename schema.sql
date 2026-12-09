@@ -12,10 +12,15 @@ create table profiles (
   identity_verified boolean default false,
   address_verified boolean default false,
   locality text,
+  state text,
+  district text,
+  pincode text check (pincode ~ '^[1-9][0-9]{5}$'),
   latitude double precision,
   longitude double precision,
   created_at timestamptz default now()
 );
+
+create index profiles_pincode_idx on profiles (pincode) where pincode is not null;
 
 -- Extra details only a home cook has.
 create table cook_profiles (

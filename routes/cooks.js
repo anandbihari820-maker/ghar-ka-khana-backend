@@ -6,19 +6,23 @@ const approximateCoordinate = (coordinate) => Number.isFinite(coordinate)
   ? Math.round(coordinate * 100) / 100
   : null;
 
-// GET /api/cooks?veg=veg&meal=dinner&sort=nearest
+// GET /api/cooks?veg=veg&meal=dinner&pincode=110001
 // Powers the Discover page — list nearby cooks, with filters.
 router.get("/", async (req, res) => {
-  const { veg, meal } = req.query;
+  const { veg, meal, pincode } = req.query;
+  if (pincode !== undefined && (typeof pincode !== "string" || !/^[1-9]\d{5}$/.test(pincode))) {
+    return res.status(400).json({ error: "Enter a valid 6-digit PIN code." });
+  }
   const supabase = req.supabase;
 
   let query = supabase
     .from("cook_profiles")
-    .select("*, profiles!inner(full_name, locality, latitude, longitude)")
+    .select("*, profiles!inner(full_name, locality, state, district, pincode, latitude, longitude)")
     .eq("accepting_customers", true);
 
   if (veg && veg !== "any") query = query.or(`veg_type.eq.${veg},veg_type.eq.both`);
   if (meal && meal !== "any") query = query.contains("meals", [meal]);
+  if (pincode) query = query.eq("profiles.pincode", pincode);
 
   const { data, error } = await query;
   if (error) return res.status(500).json({ error: error.message });
@@ -48,7 +52,7 @@ router.get("/", async (req, res) => {
 router.get("/:id", async (req, res) => {
   const { data, error } = await req.supabase
     .from("cook_profiles")
-    .select("*, profiles!inner(full_name, locality)")
+    .select("*, profiles!inner(full_name, locality, state, district, pincode)")
     .eq("id", req.params.id)
     .single();
 
