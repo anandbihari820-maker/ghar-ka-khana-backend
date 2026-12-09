@@ -1,6 +1,9 @@
 // Everything related to browsing and viewing home cooks.
 const express = require("express");
 const router = express.Router();
+const approximateCoordinate = (coordinate) => Number.isFinite(coordinate)
+  ? Math.round(coordinate * 100) / 100
+  : null;
 
 // GET /api/cooks?veg=veg&meal=dinner&sort=nearest
 // Powers the Discover page — list nearby cooks, with filters.
@@ -18,7 +21,14 @@ router.get("/", async (req, res) => {
 
   const { data, error } = await query;
   if (error) return res.status(500).json({ error: error.message });
-  res.json(data);
+  res.json(data.map(({ profiles, ...cook }) => ({
+    ...cook,
+    profiles: profiles && {
+      ...profiles,
+      latitude: approximateCoordinate(profiles.latitude),
+      longitude: approximateCoordinate(profiles.longitude),
+    },
+  })));
 });
 
 // GET /api/cooks/:id — a single cook's full profile page.
