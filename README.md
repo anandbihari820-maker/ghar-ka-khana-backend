@@ -81,7 +81,7 @@ To stop it later, click into the terminal and press `Ctrl + C`.
 
 ## Trying it out
 
-Use an account with a completed profile. Send the current Supabase access token
+Use a customer account with a completed profile. Only customers can browse cooks. Cooks can manage their own photos and see customer requests addressed to them. Send the current Supabase access token
 in the `Authorization: Bearer <access_token>` header. Requests without a login
 receive HTTP 401. Run `node --test` to check access control locally.
 

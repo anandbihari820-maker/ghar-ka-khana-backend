@@ -8,10 +8,13 @@ const maxPhotoSize = 2 * 1024 * 1024;
 async function verifyCook(req, res, next) {
   if (!idPattern.test(req.params.id)) return res.status(404).json({ error: "Cook not found." });
   try {
-    if (req.method !== "GET" && req.viewerId !== req.params.id) {
-      return res.status(403).json({ error: "You can only manage your own photos." });
+    const owner = req.viewerRole === "cook" && req.viewerId === req.params.id;
+    const customerRead = req.method === "GET" && req.viewerRole === "customer";
+    if (!owner && !customerRead) {
+      return res.status(403).json({ error: "You don’t have access to these photos." });
     }
-    const { data, error } = await req.supabase.from("cook_profiles").select("id").eq("id", req.params.id).maybeSingle();
+    const { data, error } = await req.supabase.from("cook_profiles").select("id, profiles!inner(role)")
+      .eq("profiles.role", "cook").eq("id", req.params.id).maybeSingle();
     if (error) throw error;
     if (!data) return res.status(404).json({ error: "Cook listing not found." });
     next();

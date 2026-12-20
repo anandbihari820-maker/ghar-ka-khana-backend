@@ -3,6 +3,11 @@ const express = require("express");
 const router = express.Router();
 router.use(require("./requireProfile"));
 router.use("/:id/photos", require("./cookPhotos"));
+// Owner photo management is mounted above. Only customers browse listings.
+router.get(["/", "/:id"], (req, res, next) => {
+  if (req.viewerRole !== "customer") return res.status(403).json({ error: "Only customers can browse cooks." });
+  next();
+});
 const approximateCoordinate = (coordinate) => Number.isFinite(coordinate)
   ? Math.round(coordinate * 100) / 100
   : null;
@@ -27,6 +32,7 @@ router.get("/", async (req, res) => {
   let query = supabase
     .from("cook_profiles")
     .select("*, profiles!inner(full_name, locality, state, district, pincode, latitude, longitude)")
+    .eq("profiles.role", "cook")
     .eq("accepting_customers", true);
 
   if (veg && veg !== "any") query = query.or(`veg_type.eq.${veg},veg_type.eq.both`);
@@ -64,6 +70,7 @@ router.get("/:id", async (req, res) => {
   const { data, error } = await req.supabase
     .from("cook_profiles")
     .select("*, profiles!inner(full_name, locality, state, district, pincode)")
+    .eq("profiles.role", "cook")
     .eq("id", req.params.id)
     .single();
 
@@ -80,7 +87,7 @@ router.get("/:id", async (req, res) => {
 
 // PATCH /api/cooks/:id/capacity — cook updates how many portions they have free.
 router.patch("/:id/capacity", async (req, res) => {
-  if (req.viewerId !== req.params.id) return res.status(403).json({ error: "Only the listing owner can update capacity." });
+  if (req.viewerRole !== "cook" || req.viewerId !== req.params.id) return res.status(403).json({ error: "Only the listing owner can update capacity." });
   const { capacity_used, accepting_customers } = req.body;
   const { data, error } = await req.supabase
     .from("cook_profiles")

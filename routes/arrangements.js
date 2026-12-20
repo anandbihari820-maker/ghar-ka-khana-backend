@@ -10,11 +10,12 @@ router.post("/", async (req, res) => {
     meals, diet, start_date, monthly_amount, handover,
   } = req.body;
 
-  if (req.viewerId !== customer_id && req.viewerId !== cook_id) {
+  if (req.viewerId !== req.body[req.participantColumn]) {
     return res.status(403).json({ error: "Access denied." });
   }
   const { data: request, error: lookupError } = await req.supabase.from("connection_requests")
-    .select("id").eq("id", request_id).eq("customer_id", customer_id).eq("cook_id", cook_id).maybeSingle();
+    .select("id, profiles!connection_requests_customer_id_fkey!inner(role)")
+    .eq("profiles.role", "customer").eq("id", request_id).eq("customer_id", customer_id).eq("cook_id", cook_id).maybeSingle();
   if (lookupError) return res.status(500).json({ error: "Could not check request." });
   if (!request) return res.status(403).json({ error: "Access denied." });
 
@@ -32,7 +33,7 @@ router.get("/:id", async (req, res) => {
   const { data, error } = await req.supabase
     .from("service_arrangements")
     .select("*, payments(*)")
-    .or(`customer_id.eq.${req.viewerId},cook_id.eq.${req.viewerId}`)
+    .eq(req.participantColumn, req.viewerId)
     .eq("id", req.params.id)
     .single();
 
@@ -47,7 +48,7 @@ router.get("/by-request/:requestId", async (req, res) => {
   const { data, error } = await req.supabase
     .from("service_arrangements")
     .select("*, payments(*)")
-    .or(`customer_id.eq.${req.viewerId},cook_id.eq.${req.viewerId}`)
+    .eq(req.participantColumn, req.viewerId)
     .eq("request_id", req.params.requestId)
     .maybeSingle();
 
