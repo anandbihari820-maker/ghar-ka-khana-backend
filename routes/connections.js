@@ -1,6 +1,7 @@
 // Handles "Request to Connect" — a customer asking a cook to serve them.
 const express = require("express");
 const router = express.Router();
+router.use(require("./requireProfile"));
 
 async function withCookProfiles(supabase, requests) {
   if (requests.length === 0) return { data: requests };
@@ -25,7 +26,8 @@ async function withCookProfiles(supabase, requests) {
 // If they already have an active (pending or accepted) request with
 // this same cook, reuse it instead of creating a duplicate.
 router.post("/", async (req, res) => {
-  const { customer_id, cook_id, meal, portions, message } = req.body;
+  const { cook_id, meal, portions, message } = req.body;
+  const customer_id = req.viewerId;
 
   const { data: existing, error: lookupError } = await req.supabase
     .from("connection_requests")
@@ -54,6 +56,7 @@ router.post("/", async (req, res) => {
 // GET /api/connections/cook/:cookId — requests for a cook (pending or already
 // accepted, so accepting one doesn't make it disappear from view).
 router.get("/cook/:cookId", async (req, res) => {
+  if (req.params.cookId !== req.viewerId) return res.status(403).json({ error: "Access denied." });
   const { data, error } = await req.supabase
     .from("connection_requests")
     .select("*, profiles!connection_requests_customer_id_fkey(full_name)")
@@ -72,6 +75,7 @@ router.patch("/:id", async (req, res) => {
   const { data, error } = await req.supabase
     .from("connection_requests")
     .update({ status })
+    .eq("cook_id", req.viewerId)
     .eq("id", req.params.id)
     .select();
 
@@ -81,6 +85,7 @@ router.patch("/:id", async (req, res) => {
 
 // GET /api/connections/customer/:customerId — requests a customer has sent.
 router.get("/customer/:customerId", async (req, res) => {
+  if (req.params.customerId !== req.viewerId) return res.status(403).json({ error: "Access denied." });
   const { data, error } = await req.supabase
     .from("connection_requests")
     .select("*")
@@ -102,9 +107,22 @@ router.get("/:id", async (req, res) => {
     .single();
 
   if (error) return res.status(404).json({ error: "Request not found" });
+  if (data.customer_id !== req.viewerId && data.cook_id !== req.viewerId) {
+    return res.status(403).json({ error: "Access denied." });
+  }
   const result = await withCookProfiles(req.supabase, [data]);
   if (result.error) return res.status(500).json({ error: result.error.message });
   res.json(result.data[0]);
+});
+
+router.use("/:id/messages", async (req, res, next) => {
+  const { data, error } = await req.supabase.from("connection_requests")
+    .select("cook_id, customer_id").eq("id", req.params.id).maybeSingle();
+  if (error) return res.status(500).json({ error: "Could not check request." });
+  if (!data || (data.cook_id !== req.viewerId && data.customer_id !== req.viewerId)) {
+    return res.status(403).json({ error: "Access denied." });
+  }
+  next();
 });
 
 // GET /api/connections/:id/messages — the chat thread for one request.
@@ -121,11 +139,11 @@ router.get("/:id/messages", async (req, res) => {
 
 // POST /api/connections/:id/messages — send a chat message.
 router.post("/:id/messages", async (req, res) => {
-  const { sender_id, body } = req.body;
+  const { body } = req.body;
 
   const { data, error } = await req.supabase
     .from("messages")
-    .insert([{ request_id: req.params.id, sender_id, body }])
+    .insert([{ request_id: req.params.id, sender_id: req.viewerId, body }])
     .select();
 
   if (error) return res.status(500).json({ error: error.message });

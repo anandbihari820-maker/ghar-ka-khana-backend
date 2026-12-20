@@ -1,6 +1,7 @@
 // Everything related to browsing and viewing home cooks.
 const express = require("express");
 const router = express.Router();
+router.use(require("./requireProfile"));
 router.use("/:id/photos", require("./cookPhotos"));
 const approximateCoordinate = (coordinate) => Number.isFinite(coordinate)
   ? Math.round(coordinate * 100) / 100
@@ -79,6 +80,7 @@ router.get("/:id", async (req, res) => {
 
 // PATCH /api/cooks/:id/capacity — cook updates how many portions they have free.
 router.patch("/:id/capacity", async (req, res) => {
+  if (req.viewerId !== req.params.id) return res.status(403).json({ error: "Only the listing owner can update capacity." });
   const { capacity_used, accepting_customers } = req.body;
   const { data, error } = await req.supabase
     .from("cook_profiles")

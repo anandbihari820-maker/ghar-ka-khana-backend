@@ -116,9 +116,10 @@ alter table connection_requests enable row level security;
 alter table messages enable row level security;
 alter table service_arrangements enable row level security;
 
--- Anyone can read basic cook info (needed for Discover) and their own profile.
-create policy "cook profiles are publicly readable" on cook_profiles
-  for select using (true);
+-- Listings are served by the authenticated backend. Cooks can read their own row.
+revoke select on cook_profiles from anon, public;
+create policy "cooks read own listing" on cook_profiles
+  for select to authenticated using ((select auth.uid()) = id);
 create policy "users read their own profile" on profiles
   for select using (auth.uid() = id);
 create policy "users update their own profile" on profiles
