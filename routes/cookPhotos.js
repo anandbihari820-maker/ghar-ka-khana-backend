@@ -8,12 +8,8 @@ const maxPhotoSize = 2 * 1024 * 1024;
 async function verifyCook(req, res, next) {
   if (!idPattern.test(req.params.id)) return res.status(404).json({ error: "Cook not found." });
   try {
-    if (req.method !== "GET") {
-      const token = req.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-      if (!token) return res.status(401).json({ error: "Sign in to manage photos." });
-      const { data, error } = await req.supabase.auth.getUser(token);
-      if (error || !data?.user) return res.status(401).json({ error: "Sign in to manage photos." });
-      if (data.user.id !== req.params.id) return res.status(403).json({ error: "You can only manage your own photos." });
+    if (req.method !== "GET" && req.viewerId !== req.params.id) {
+      return res.status(403).json({ error: "You can only manage your own photos." });
     }
     const { data, error } = await req.supabase.from("cook_profiles").select("id").eq("id", req.params.id).maybeSingle();
     if (error) throw error;

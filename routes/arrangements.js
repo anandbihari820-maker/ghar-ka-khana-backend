@@ -1,6 +1,7 @@
 // Once a request is accepted, this turns it into an ongoing arrangement.
 const express = require("express");
 const router = express.Router();
+router.use(require("./requireProfile"));
 
 // POST /api/arrangements — create the agreed deal after a chat.
 router.post("/", async (req, res) => {
@@ -8,6 +9,14 @@ router.post("/", async (req, res) => {
     request_id, customer_id, cook_id,
     meals, diet, start_date, monthly_amount, handover,
   } = req.body;
+
+  if (req.viewerId !== customer_id && req.viewerId !== cook_id) {
+    return res.status(403).json({ error: "Access denied." });
+  }
+  const { data: request, error: lookupError } = await req.supabase.from("connection_requests")
+    .select("id").eq("id", request_id).eq("customer_id", customer_id).eq("cook_id", cook_id).maybeSingle();
+  if (lookupError) return res.status(500).json({ error: "Could not check request." });
+  if (!request) return res.status(403).json({ error: "Access denied." });
 
   const { data, error } = await req.supabase
     .from("service_arrangements")
@@ -23,6 +32,7 @@ router.get("/:id", async (req, res) => {
   const { data, error } = await req.supabase
     .from("service_arrangements")
     .select("*, payments(*)")
+    .or(`customer_id.eq.${req.viewerId},cook_id.eq.${req.viewerId}`)
     .eq("id", req.params.id)
     .single();
 
@@ -37,6 +47,7 @@ router.get("/by-request/:requestId", async (req, res) => {
   const { data, error } = await req.supabase
     .from("service_arrangements")
     .select("*, payments(*)")
+    .or(`customer_id.eq.${req.viewerId},cook_id.eq.${req.viewerId}`)
     .eq("request_id", req.params.requestId)
     .maybeSingle();
 

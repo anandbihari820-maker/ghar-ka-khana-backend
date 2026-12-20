@@ -81,27 +81,9 @@ To stop it later, click into the terminal and press `Ctrl + C`.
 
 ## Trying it out
 
-Once the server is running, you can test it without any frontend using a
-free tool like **Postman** or even just your browser for GET requests:
+Use an account with a completed profile. Send the current Supabase access token
+in the `Authorization: Bearer <access_token>` header. Requests without a login
+receive HTTP 401. Run `node --test` to check access control locally.
 
 - `http://localhost:4000/api/cooks` — list all cooks accepting customers
 - `http://localhost:4000/api/cooks?veg=veg&meal=dinner` — filtered list
-
-To actually create data (a cook, a customer), you'll add rows via the
-Supabase dashboard (Table Editor) for now — connecting real sign-up/login
-is the next step (see below).
-
-## What's next (not built yet)
-
-- **Real login/signup** — Supabase Auth handles this, but the website
-  needs to be wired up to call it (I can build this next)
-- **Connecting this to the website you already have** — right now the
-  frontend (GharKaKhana.jsx) uses fake sample data; it needs to call
-  these API endpoints instead
-- **Real payments** — the `/pay` endpoint just records that a payment
-  happened; real money needs a provider like Razorpay
-- **Putting this online** so it's not just on your laptop — free options
-  like Railway or Render can host it in a few clicks once you're ready
-
-Tell me which of these you want to tackle next and I'll build it the same
-way — with the code plus plain steps to run it.
